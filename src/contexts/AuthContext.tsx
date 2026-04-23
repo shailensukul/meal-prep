@@ -8,6 +8,7 @@ interface AuthContextType {
   user: User | null
   profile: Profile | null
   loading: boolean
+  authError: string | null
   signInWithGoogle: () => Promise<void>
   signOut: () => Promise<void>
   updateProfile: (updates: Partial<Profile>) => Promise<void>
@@ -15,29 +16,52 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+const ALLOWED_EMAILS = (import.meta.env.VITE_ALLOWED_EMAILS ?? '')
+  .split(',')
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean)
+
+function isEmailAllowed(email: string | null | undefined): boolean {
+  if (!email) return false
+  if (ALLOWED_EMAILS.length === 0) return true
+  return ALLOWED_EMAILS.includes(email.toLowerCase())
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authError, setAuthError] = useState<string | null>(null)
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user.id)
-      else setLoading(false)
+      handleSession(session)
     })
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      if (session?.user) fetchProfile(session.user.id)
-      else { setProfile(null); setLoading(false) }
+      handleSession(session)
     })
 
     return () => subscription.unsubscribe()
   }, [])
+
+  async function handleSession(session: Session | null) {
+    if (session?.user && !isEmailAllowed(session.user.email)) {
+      await supabase.auth.signOut()
+      setSession(null)
+      setUser(null)
+      setProfile(null)
+      setAuthError('This account is not authorised to access this app.')
+      setLoading(false)
+      return
+    }
+    setAuthError(null)
+    setSession(session)
+    setUser(session?.user ?? null)
+    if (session?.user) fetchProfile(session.user.id)
+    else { setProfile(null); setLoading(false) }
+  }
 
   async function fetchProfile(userId: string) {
     const { data, error } = await supabase
@@ -73,7 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, signInWithGoogle, signOut, updateProfile }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, authError, signInWithGoogle, signOut, updateProfile }}>
       {children}
     </AuthContext.Provider>
   )

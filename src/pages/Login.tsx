@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 
 export function Login() {
-  const { session, signInWithGoogle, loading } = useAuth()
+  const { session, signInWithGoogle, loading, authError } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -21,6 +21,10 @@ export function Login() {
           <GoogleLogo />
           Continue with Google
         </button>
+
+        {authError && (
+          <p className="login-error" role="alert">{authError}</p>
+        )}
 
         <p className="login-note">
           Access is restricted to authorised accounts only.

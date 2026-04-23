@@ -293,6 +293,10 @@ body {
 }
 .btn-google:hover { background: var(--gray); }
 .login-note { font-size: 12px; color: var(--mid); margin-top: 1.5rem; }
+.login-error {
+  font-size: 13px; color: #b42318; background: #fef3f2; border: 1px solid #fecdca;
+  border-radius: 8px; padding: 10px 12px; margin-top: 1rem;
+}
 
 /* Onboarding */
 .onboard-card { max-width: 460px; margin: 4rem auto; }
